@@ -1,0 +1,219 @@
+CREATE SCHEMA IF NOT EXISTS lc_golubin;
+SET search_path TO lc_golubin, public;
+
+CREATE TABLE report (
+    id           serial PRIMARY KEY,
+    start_date   date NOT NULL,
+    end_date     date,
+    days_passed  integer NOT NULL DEFAULT 0 CHECK (days_passed >= 0),
+    quotas_done  integer NOT NULL DEFAULT 0 CHECK (quotas_done >= 0),
+    money_earned integer NOT NULL DEFAULT 0 CHECK (money_earned >= 0),
+    money_spent  integer NOT NULL DEFAULT 0 CHECK (money_spent >= 0),
+    deaths       integer NOT NULL DEFAULT 0 CHECK (deaths >= 0),
+    steps        integer NOT NULL DEFAULT 0 CHECK (steps >= 0),
+    CHECK (end_date IS NULL OR end_date >= start_date)
+);
+
+CREATE TABLE entity (
+    id         serial PRIMARY KEY,
+    name       text NOT NULL UNIQUE,
+    danger_lvl integer NOT NULL CHECK (danger_lvl >= 0),
+    spawn_cond text
+);
+
+CREATE TABLE report_entity (
+    report_id integer NOT NULL REFERENCES report(id) ON DELETE CASCADE,
+    entity_id integer NOT NULL REFERENCES entity(id) ON DELETE RESTRICT,
+    deaths    integer NOT NULL DEFAULT 0 CHECK (deaths >= 0),
+    PRIMARY KEY (report_id, entity_id)
+);
+
+CREATE TABLE planet (
+    id         serial PRIMARY KEY,
+    name       text NOT NULL UNIQUE,
+    price      integer NOT NULL DEFAULT 0 CHECK (price >= 0),
+    in_console boolean NOT NULL DEFAULT true,
+    descr      text
+);
+
+CREATE TABLE weather (
+    id   serial PRIMARY KEY,
+    name text NOT NULL UNIQUE
+);
+
+CREATE TABLE day (
+    id           serial PRIMARY KEY,
+    report_id    integer NOT NULL REFERENCES report(id) ON DELETE CASCADE,
+    planet_id    integer NOT NULL REFERENCES planet(id) ON DELETE RESTRICT,
+    weather_id   integer REFERENCES weather(id) ON DELETE RESTRICT,
+    interior     text,
+    grade        varchar(5),
+    income       integer NOT NULL DEFAULT 0 CHECK (income >= 0),
+    quota_earned integer NOT NULL DEFAULT 0 CHECK (quota_earned >= 0),
+    quota        integer NOT NULL CHECK (quota > 0)
+);
+
+CREATE TABLE player (
+    id   serial PRIMARY KEY,
+    nick text NOT NULL UNIQUE
+);
+
+CREATE TABLE player_day (
+    day_id    integer NOT NULL REFERENCES day(id) ON DELETE CASCADE,
+    player_id integer NOT NULL REFERENCES player(id) ON DELETE RESTRICT,
+    survived  boolean NOT NULL,
+    status    text,
+    PRIMARY KEY (day_id, player_id)
+);
+
+CREATE TABLE item (
+    id     serial PRIMARY KEY,
+    name   text NOT NULL UNIQUE,
+    price  integer NOT NULL CHECK (price >= 0),
+    weight integer CHECK (weight >= 0)
+);
+
+CREATE TABLE item_day (
+    day_id  integer NOT NULL REFERENCES day(id) ON DELETE CASCADE,
+    item_id integer NOT NULL REFERENCES item(id) ON DELETE RESTRICT,
+    amount  integer NOT NULL CHECK (amount > 0),
+    PRIMARY KEY (day_id, item_id)
+);
+
+CREATE TABLE scrap (
+    id            serial PRIMARY KEY,
+    name          text NOT NULL UNIQUE,
+    weight        integer NOT NULL DEFAULT 0 CHECK (weight >= 0),
+    min_val       integer NOT NULL CHECK (min_val >= 0),
+    max_val       integer NOT NULL CHECK (max_val >= min_val),
+    is_chargeable boolean NOT NULL DEFAULT false,
+    is_usable     boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE scrap_day (
+    day_id   integer NOT NULL REFERENCES day(id) ON DELETE CASCADE,
+    scrap_id integer NOT NULL REFERENCES scrap(id) ON DELETE RESTRICT,
+    value    integer NOT NULL CHECK (value >= 0),
+    amount   integer NOT NULL CHECK (amount > 0),
+    PRIMARY KEY (day_id, scrap_id, value)
+);
+
+INSERT INTO lc_golubin.planet (name, price, in_console, descr) VALUES
+('Гордион', 0, true, 'Здание Компании для продажи собранного лома'),
+('Экспериментация', 0, true, 'Засушливая луна с низким уровнем угрозы'),
+('Уверенность', 0, true, 'Пустынная луна со скалистым рельефом'),
+('Клятва', 0, true, 'Лесистая луна с влажным климатом'),
+('Марш', 0, true, 'Болотистая луна с несколькими пожарными выходами'),
+('Титан', 700, true, 'Заснеженная луна с высокой опасностью'),
+('Эмбрион', 150, false, 'Секретная пустынная луна с боевыми роботами');
+
+INSERT INTO lc_golubin.weather (name) VALUES
+('Дождь'),
+('Гроза'),
+('Туман'),
+('Затмение'),
+('Наводнение');
+
+INSERT INTO lc_golubin.entity (name, danger_lvl, spawn_cond) VALUES
+('Бракен', 3, 'Внутри комплекса, избегает прямого взгляда'),
+('Щелкунчик', 3, 'Внутри комплекса, патрулирует с дробовиком'),
+('Блоха-ловушка', 1, 'Внутри комплекса, прячется на потолке'),
+('Лесной гигант', 3, 'Снаружи во второй половине дня'),
+('Слепой пёс', 2, 'Снаружи, реагирует на громкие звуки'),
+('Призрачная девочка', 5, 'Преследует игрока с наибольшей паранойей');
+
+INSERT INTO lc_golubin.report (start_date, end_date, days_passed, quotas_done, money_earned, money_spent, deaths, steps) VALUES
+('2026-10-05', '2026-10-06', 3, 1, 260, 120, 1, 4500),
+('2026-10-12', '2026-10-14', 6, 2, 890, 640, 4, 11200),
+('2026-11-01', '2026-11-03', 9, 3, 1650, 1100, 6, 18400),
+('2026-11-18', '2026-11-18', 2, 0, 95, 180, 3, 2900),
+('2026-12-01', NULL, 2, 0, 0, 90, 1, 3100);
+
+INSERT INTO lc_golubin.report_entity (report_id, entity_id, deaths) VALUES
+(1, 3, 1),
+(2, 1, 2),
+(2, 5, 2),
+(3, 1, 3),
+(3, 2, 2),
+(3, 4, 1),
+(4, 5, 3),
+(5, 1, 1);
+
+INSERT INTO lc_golubin.player (nick) VALUES
+('Капитан'),
+('Разведчик'),
+('Оператор'),
+('Инженер'),
+('Новичок');
+
+INSERT INTO lc_golubin.day (report_id, planet_id, weather_id, interior, grade, income, quota_earned, quota) VALUES
+(1, 2, NULL, 'Предприятие', 'B', 0, 0, 130),
+(1, 3, 1, 'Шахта', 'A', 0, 0, 130),
+(1, 1, NULL, NULL, 'S+', 260, 260, 130),
+(2, 4, 3, 'Особняк', 'A', 0, 0, 240),
+(2, 6, 2, 'Предприятие', 'C', 0, 0, 240),
+(2, 1, NULL, NULL, 'S', 450, 450, 240),
+(3, 6, 4, 'Особняк', 'D', 0, 0, 420),
+(3, 6, NULL, 'Шахта', 'A', 0, 0, 420),
+(4, 3, 1, 'Предприятие', 'F', 95, 95, 130),
+(5, 2, 3, 'Шахта', 'B', 0, 0, 130);
+
+INSERT INTO lc_golubin.player_day (day_id, player_id, survived, status) VALUES
+(1, 1, true, 'Самый прибыльный'),
+(1, 2, true, 'Самый параноидальный'),
+(1, 3, false, 'Самый ленивый'),
+(2, 1, true, 'Самый прибыльный'),
+(2, 2, true, NULL),
+(3, 1, true, 'Самый прибыльный'),
+(3, 2, true, NULL),
+(4, 1, true, 'Самый прибыльный'),
+(4, 2, false, 'Самый параноидальный'),
+(4, 4, true, 'Самый ленивый'),
+(5, 1, false, NULL),
+(5, 4, true, 'Самый прибыльный'),
+(7, 1, false, NULL),
+(7, 2, false, NULL),
+(7, 3, true, 'Самый ленивый'),
+(10, 1, true, 'Самый прибыльный');
+
+INSERT INTO lc_golubin.item (name, price, weight) VALUES
+('Фонарик', 15, 0),
+('Про-фонарик', 25, 5),
+('Рация', 12, 0),
+('Лопата', 30, 8),
+('Джетпак', 700, 52),
+('Удлинительная лестница', 60, 0),
+('Уютный ковёр', 30, NULL),
+('Стол', 70, NULL);
+
+INSERT INTO lc_golubin.item_day (day_id, item_id, amount) VALUES
+(1, 1, 2),
+(1, 3, 2),
+(2, 4, 1),
+(4, 2, 3),
+(4, 6, 1),
+(5, 4, 2),
+(6, 7, 1),
+(8, 2, 2);
+
+INSERT INTO lc_golubin.scrap (name, weight, min_val, max_val, is_chargeable, is_usable) VALUES
+('Золотой слиток', 77, 102, 210, false, false),
+('Большая ось', 16, 36, 56, false, false),
+('Аппарат', 31, 80, 80, false, false),
+('Воздушный гудок', 0, 52, 72, false, true),
+('Лазерная указка', 0, 32, 100, true, true),
+('Старый телефон', 5, 48, 64, false, true),
+('Пульт от ТВ', 0, 20, 48, false, true),
+('Кассовый аппарат', 84, 80, 160, false, false);
+
+INSERT INTO lc_golubin.scrap_day (day_id, scrap_id, value, amount) VALUES
+(1, 2, 44, 2),
+(1, 4, 60, 1),
+(2, 3, 80, 1),
+(2, 6, 54, 1),
+(4, 1, 150, 2),
+(4, 1, 195, 1),
+(5, 5, 76, 1),
+(7, 7, 35, 2),
+(8, 1, 180, 1),
+(10, 2, 40, 3);
